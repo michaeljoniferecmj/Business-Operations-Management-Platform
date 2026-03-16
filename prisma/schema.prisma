@@ -1,0 +1,341 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ──────────────────────────────────────────────
+
+enum Role {
+  OWNER
+  ADMIN
+  HR
+  PAYROLL_STAFF
+  INVENTORY_STAFF
+  SALES_MANAGER
+  TEAM_LEAD
+  EMPLOYEE
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERN
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  INACTIVE
+  TERMINATED
+  ON_LEAVE
+}
+
+enum DocumentCategory {
+  ID
+  CERTIFICATE
+  CONTRACT
+  RESUME
+  COMPLIANCE
+  SUPPORTING
+  CUSTOM
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  HALF_DAY
+  ON_LEAVE
+}
+
+enum StockMovementType {
+  STOCK_IN
+  STOCK_OUT
+  ADJUSTMENT
+}
+
+enum PayrollPeriodStatus {
+  DRAFT
+  PROCESSING
+  APPROVED
+  PAID
+}
+
+enum PayrollRecordStatus {
+  DRAFT
+  COMPUTED
+  ADJUSTED
+  FINALIZED
+}
+
+enum CashAdvanceStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PARTIALLY_PAID
+  FULLY_PAID
+  CANCELLED
+}
+
+enum KpiPeriodType {
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+}
+
+// ─── Models ─────────────────────────────────────────────
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  name           String
+  hashedPassword String
+  role           Role     @default(EMPLOYEE)
+  isActive       Boolean  @default(true)
+  employeeId     String?  @unique
+  employee       Employee? @relation(fields: [employeeId], references: [id])
+  auditLogs              AuditLog[]
+  createdPayrollPeriods  PayrollPeriod[]  @relation("PayrollCreator")
+  approvedPayrollPeriods PayrollPeriod[]  @relation("PayrollApprover")
+  approvedCashAdvances   CashAdvance[]    @relation("CashAdvanceApprover")
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+}
+
+model Employee {
+  id               String           @id @default(cuid())
+  employeeCode     String           @unique
+  firstName        String
+  lastName         String
+  email            String?
+  phone            String?
+  position         String
+  department       String
+  employmentType   EmploymentType   @default(FULL_TIME)
+  employmentStatus EmploymentStatus @default(ACTIVE)
+  hireDate         DateTime
+  terminationDate  DateTime?
+  compensationRate Decimal          @db.Decimal(12, 2)
+  photoUrl         String?
+  address          String?
+  emergencyContact String?
+  notes            String?
+  user             User?
+  documents        Document[]
+  attendance       AttendanceRecord[]
+  sales            SaleRecord[]
+  stockMovements   StockMovement[]
+  payrollRecords   PayrollRecord[]
+  cashAdvances     CashAdvance[]
+  kpiRecords       KpiRecord[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+}
+
+model Document {
+  id         String           @id @default(cuid())
+  employeeId String
+  employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  title      String
+  category   DocumentCategory
+  fileName   String
+  fileUrl    String
+  fileSize   Int?
+  issueDate  DateTime?
+  expiryDate DateTime?
+  notes      String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+}
+
+model AttendanceRecord {
+  id               String           @id @default(cuid())
+  employeeId       String
+  employee         Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date             DateTime         @db.Date
+  timeIn           DateTime?
+  timeOut          DateTime?
+  status           AttendanceStatus @default(PRESENT)
+  lateMinutes      Int              @default(0)
+  undertimeMinutes Int              @default(0)
+  isManualEntry    Boolean          @default(false)
+  reason           String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@unique([employeeId, date])
+}
+
+model InventoryItem {
+  id               String          @id @default(cuid())
+  itemCode         String          @unique
+  name             String
+  description      String?
+  category         String
+  unit             String
+  currentStock     Int             @default(0)
+  reorderThreshold Int             @default(10)
+  costPrice        Decimal         @db.Decimal(12, 2)
+  sellingPrice     Decimal         @db.Decimal(12, 2)
+  isActive         Boolean         @default(true)
+  movements        StockMovement[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model StockMovement {
+  id           String            @id @default(cuid())
+  itemId       String
+  item         InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  type         StockMovementType
+  quantity     Int
+  balanceAfter Int
+  reason       String?
+  performedById String
+  performedBy  Employee          @relation(fields: [performedById], references: [id])
+  createdAt    DateTime          @default(now())
+}
+
+model SaleRecord {
+  id          String   @id @default(cuid())
+  date        DateTime @db.Date
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  productName String
+  quantity    Int
+  unitPrice   Decimal  @db.Decimal(12, 2)
+  totalAmount Decimal  @db.Decimal(12, 2)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  module    String
+  targetId  String?
+  details   Json?
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+}
+
+// ─── Phase 2 Models ─────────────────────────────────────
+
+model PayrollPeriod {
+  id           String              @id @default(cuid())
+  name         String
+  startDate    DateTime            @db.Date
+  endDate      DateTime            @db.Date
+  status       PayrollPeriodStatus @default(DRAFT)
+  notes        String?
+  createdById  String
+  createdBy    User                @relation("PayrollCreator", fields: [createdById], references: [id])
+  approvedById String?
+  approvedBy   User?               @relation("PayrollApprover", fields: [approvedById], references: [id])
+  approvedAt   DateTime?
+  records      PayrollRecord[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@unique([startDate, endDate])
+}
+
+model PayrollRecord {
+  id                     String              @id @default(cuid())
+  periodId               String
+  period                 PayrollPeriod       @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  employeeId             String
+  employee               Employee            @relation(fields: [employeeId], references: [id])
+  status                 PayrollRecordStatus @default(DRAFT)
+  basePay                Decimal             @db.Decimal(12, 2) @default(0)
+  overtimePay            Decimal             @db.Decimal(12, 2) @default(0)
+  allowances             Decimal             @db.Decimal(12, 2) @default(0)
+  lateDeductions         Decimal             @db.Decimal(12, 2) @default(0)
+  undertimeDeductions    Decimal             @db.Decimal(12, 2) @default(0)
+  cashAdvanceDeductions  Decimal             @db.Decimal(12, 2) @default(0)
+  otherDeductions        Decimal             @db.Decimal(12, 2) @default(0)
+  grossPay               Decimal             @db.Decimal(12, 2) @default(0)
+  netPay                 Decimal             @db.Decimal(12, 2) @default(0)
+  daysWorked             Int                 @default(0)
+  daysAbsent             Int                 @default(0)
+  totalLateMinutes       Int                 @default(0)
+  totalUndertimeMinutes  Int                 @default(0)
+  overtimeHours          Decimal             @db.Decimal(6, 2)  @default(0)
+  cashAdvancePayments    CashAdvancePayment[]
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  @@unique([periodId, employeeId])
+}
+
+model CashAdvance {
+  id               String            @id @default(cuid())
+  employeeId       String
+  employee         Employee          @relation(fields: [employeeId], references: [id])
+  requestedAmount  Decimal           @db.Decimal(12, 2)
+  approvedAmount   Decimal?          @db.Decimal(12, 2)
+  releasedAmount   Decimal?          @db.Decimal(12, 2)
+  remainingBalance Decimal           @db.Decimal(12, 2) @default(0)
+  status           CashAdvanceStatus @default(PENDING)
+  reason           String?
+  approvedById     String?
+  approvedBy       User?             @relation("CashAdvanceApprover", fields: [approvedById], references: [id])
+  approvedAt       DateTime?
+  disbursedAt      DateTime?
+  payments         CashAdvancePayment[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model CashAdvancePayment {
+  id              String         @id @default(cuid())
+  cashAdvanceId   String
+  cashAdvance     CashAdvance    @relation(fields: [cashAdvanceId], references: [id], onDelete: Cascade)
+  amount          Decimal        @db.Decimal(12, 2)
+  payrollRecordId String?
+  payrollRecord   PayrollRecord? @relation(fields: [payrollRecordId], references: [id])
+  notes           String?
+  createdAt       DateTime       @default(now())
+}
+
+model KpiDefinition {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  unit        String
+  targetType  String      @default("HIGHER_IS_BETTER")
+  isActive    Boolean     @default(true)
+  records     KpiRecord[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model KpiRecord {
+  id           String        @id @default(cuid())
+  definitionId String
+  definition   KpiDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  employeeId   String
+  employee     Employee      @relation(fields: [employeeId], references: [id])
+  periodType   KpiPeriodType
+  periodStart  DateTime      @db.Date
+  periodEnd    DateTime      @db.Date
+  targetValue  Decimal       @db.Decimal(12, 2)
+  actualValue  Decimal       @db.Decimal(12, 2)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@unique([definitionId, employeeId, periodStart, periodEnd])
+}

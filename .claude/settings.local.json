@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd:*)",
+      "Bash(npm config:*)",
+      "Bash(curl:*)",
+      "Bash(ping:*)",
+      "Bash(node:*)",
+      "Bash(find:*)",
+      "Bash(mkdir:*)",
+      "Bash(gh:*)",
+      "Bash(winget:*)",
+      "Bash(git:*)",
+      "Bash(export:*)"
+    ]
+  }
+}
