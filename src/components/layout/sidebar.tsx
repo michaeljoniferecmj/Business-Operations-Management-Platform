@@ -19,6 +19,13 @@ import {
   HandCoins,
   Target,
   FileBarChart,
+  MessageSquare,
+  Bot,
+  GitBranch,
+  Zap,
+  BarChart3,
+  CalendarOff,
+  UserCircle,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
@@ -91,6 +98,12 @@ const NAV_GROUPS: NavGroup[] = [
         icon: HandCoins,
         permission: "cash-advances:view",
       },
+      {
+        label: "Leave Requests",
+        href: "/leave",
+        icon: CalendarOff,
+        permission: "leave:view-own",
+      },
     ],
   },
   {
@@ -117,6 +130,34 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    title: "Communication",
+    items: [
+      {
+        label: "Messaging",
+        href: "/messaging",
+        icon: MessageSquare,
+        permission: "messaging:view",
+      },
+      {
+        label: "AI Assistant",
+        href: "/ai-assistant",
+        icon: Bot,
+        permission: "ai-assistant:view",
+      },
+    ],
+  },
+  {
+    title: "Self-Service",
+    items: [
+      {
+        label: "My Profile",
+        href: "/self-service",
+        icon: UserCircle,
+        permission: "self-service:view",
+      },
+    ],
+  },
+  {
     title: "System",
     items: [
       {
@@ -124,6 +165,24 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/reports",
         icon: FileBarChart,
         permission: "reports:view",
+      },
+      {
+        label: "Analytics",
+        href: "/analytics",
+        icon: BarChart3,
+        permission: "analytics:view",
+      },
+      {
+        label: "Automations",
+        href: "/workflows",
+        icon: Zap,
+        permission: "workflows:view",
+      },
+      {
+        label: "Branches",
+        href: "/branches",
+        icon: GitBranch,
+        permission: "branches:view",
       },
       {
         label: "Settings",

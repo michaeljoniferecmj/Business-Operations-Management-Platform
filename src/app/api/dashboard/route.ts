@@ -1,10 +1,12 @@
 import { NextRequest } from "next/server"
 import { prisma } from "@/lib/db"
-import { requirePermission, jsonResponse, handleApiError } from "@/lib/api-utils"
+import { requirePermission, jsonResponse, handleApiError, getBranchFilter } from "@/lib/api-utils"
 
 export async function GET(req: NextRequest) {
   try {
     const session = await requirePermission("dashboard:view")
+    const branchFilter = getBranchFilter(session)
+    const employeeBranchFilter = branchFilter.branchId ? { employee: { branchId: branchFilter.branchId } } : {}
 
     const now = new Date()
 
@@ -42,24 +44,24 @@ export async function GET(req: NextRequest) {
       // Sales metrics - today
       prisma.saleRecord.aggregate({
         _sum: { totalAmount: true },
-        where: { date: { gte: todayStart, lt: todayEnd } },
+        where: { date: { gte: todayStart, lt: todayEnd }, ...branchFilter },
       }),
 
       // Sales metrics - this week
       prisma.saleRecord.aggregate({
         _sum: { totalAmount: true },
-        where: { date: { gte: weekStart, lt: weekEnd } },
+        where: { date: { gte: weekStart, lt: weekEnd }, ...branchFilter },
       }),
 
       // Sales metrics - this month
       prisma.saleRecord.aggregate({
         _sum: { totalAmount: true },
-        where: { date: { gte: monthStart, lt: monthEnd } },
+        where: { date: { gte: monthStart, lt: monthEnd }, ...branchFilter },
       }),
 
       // Active employees count
       prisma.employee.count({
-        where: { employmentStatus: "ACTIVE" },
+        where: { employmentStatus: "ACTIVE", ...branchFilter },
       }),
 
       // Attendance today - group by status
@@ -68,13 +70,14 @@ export async function GET(req: NextRequest) {
         _count: { id: true },
         where: {
           date: { gte: todayStart, lt: todayEnd },
+          ...branchFilter,
         },
       }),
 
       // Low stock: fetch all active items and filter in application code
       // because Prisma doesn't support column-to-column comparison
       prisma.inventoryItem.findMany({
-        where: { isActive: true },
+        where: { isActive: true, ...branchFilter },
         select: { id: true, name: true, currentStock: true, reorderThreshold: true },
       }),
 
@@ -83,6 +86,7 @@ export async function GET(req: NextRequest) {
         where: {
           date: { gte: todayStart, lt: todayEnd },
           status: "ABSENT",
+          ...branchFilter,
         },
         include: {
           employee: { select: { firstName: true, lastName: true } },
@@ -96,6 +100,7 @@ export async function GET(req: NextRequest) {
             gte: todayStart,
             lte: thirtyDaysFromNow,
           },
+          ...employeeBranchFilter,
         },
         include: {
           employee: { select: { firstName: true, lastName: true } },
@@ -114,24 +119,25 @@ export async function GET(req: NextRequest) {
 
       // Phase 2: Pending payroll periods
       prisma.payrollPeriod.count({
-        where: { status: { in: ["DRAFT", "PROCESSING"] } },
+        where: { status: { in: ["DRAFT", "PROCESSING"] }, ...branchFilter },
       }),
 
       // Phase 2: Outstanding cash advance balance
       prisma.cashAdvance.aggregate({
         _sum: { remainingBalance: true },
-        where: { status: { in: ["PARTIALLY_PAID", "APPROVED"] } },
+        where: { status: { in: ["PARTIALLY_PAID", "APPROVED"] }, ...employeeBranchFilter },
       }),
 
       // Phase 2: Pending cash advances needing approval
       prisma.cashAdvance.count({
-        where: { status: "PENDING" },
+        where: { status: "PENDING", ...employeeBranchFilter },
       }),
 
       // Phase 2: KPI avg achievement (latest month records)
       prisma.kpiRecord.findMany({
         where: {
           periodType: "MONTHLY",
+          ...employeeBranchFilter,
         },
         select: { targetValue: true, actualValue: true },
         orderBy: { periodStart: "desc" },

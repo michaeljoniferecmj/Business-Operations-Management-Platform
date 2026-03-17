@@ -6,6 +6,7 @@ declare module "next-auth" {
       id: string
       role: string
       employeeId: string | null
+      activeBranchId: string | null
     } & DefaultSession["user"]
   }
 }
@@ -15,5 +16,6 @@ declare module "next-auth/jwt" {
     id: string
     role: string
     employeeId: string | null
+    activeBranchId: string | null
   }
 }

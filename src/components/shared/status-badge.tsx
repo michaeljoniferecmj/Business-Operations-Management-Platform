@@ -116,6 +116,28 @@ const defaultStatusMap: Record<string, StatusConfig> = {
     label: "Draft",
     variant: "secondary",
   },
+  QUEUED: {
+    label: "Queued",
+    variant: "outline",
+    className: "border-blue-500 text-blue-600 dark:text-blue-400",
+  },
+  SENDING: {
+    label: "Sending",
+    variant: "outline",
+    className: "border-amber-500 text-amber-600 dark:text-amber-400",
+  },
+
+  // Workflow statuses
+  SUCCESS: {
+    label: "Success",
+    variant: "default",
+    className: "bg-emerald-600 text-white",
+  },
+  SKIPPED: {
+    label: "Skipped",
+    variant: "outline",
+    className: "border-amber-500 text-amber-600 dark:text-amber-400",
+  },
 
   // Cash advance statuses
   PARTIALLY_PAID: {

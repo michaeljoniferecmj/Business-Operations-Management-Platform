@@ -39,6 +39,28 @@ export type Permission =
   | "kpi:edit"
   | "reports:view"
   | "reports:export"
+  | "messaging:view"
+  | "messaging:send"
+  | "messaging:bulk-send"
+  | "messaging:templates"
+  | "ai-assistant:view"
+  | "branches:view"
+  | "branches:create"
+  | "branches:edit"
+  | "branches:delete"
+  | "branches:switch"
+  | "workflows:view"
+  | "workflows:create"
+  | "workflows:edit"
+  | "workflows:delete"
+  | "leave:request"
+  | "leave:view-own"
+  | "leave:view-all"
+  | "leave:approve"
+  | "self-service:view"
+  | "self-service:edit"
+  | "analytics:view"
+  | "analytics:export"
 
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   OWNER: [
@@ -55,6 +77,13 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "cash-advances:view", "cash-advances:create", "cash-advances:approve",
     "kpi:view", "kpi:create", "kpi:edit",
     "reports:view", "reports:export",
+    "messaging:view", "messaging:send", "messaging:bulk-send", "messaging:templates",
+    "ai-assistant:view",
+    "branches:view", "branches:create", "branches:edit", "branches:delete", "branches:switch",
+    "workflows:view", "workflows:create", "workflows:edit", "workflows:delete",
+    "leave:request", "leave:view-own", "leave:view-all", "leave:approve",
+    "self-service:view", "self-service:edit",
+    "analytics:view", "analytics:export",
   ],
   ADMIN: [
     "dashboard:view",
@@ -70,6 +99,13 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "cash-advances:view", "cash-advances:create", "cash-advances:approve",
     "kpi:view", "kpi:create", "kpi:edit",
     "reports:view", "reports:export",
+    "messaging:view", "messaging:send", "messaging:bulk-send", "messaging:templates",
+    "ai-assistant:view",
+    "branches:view", "branches:create", "branches:edit", "branches:delete", "branches:switch",
+    "workflows:view", "workflows:create", "workflows:edit", "workflows:delete",
+    "leave:request", "leave:view-own", "leave:view-all", "leave:approve",
+    "self-service:view", "self-service:edit",
+    "analytics:view", "analytics:export",
   ],
   HR: [
     "dashboard:view",
@@ -78,6 +114,12 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "attendance:view", "attendance:create", "attendance:edit",
     "kpi:view",
     "reports:view",
+    "messaging:view", "messaging:send", "messaging:bulk-send",
+    "ai-assistant:view",
+    "branches:view", "branches:switch",
+    "leave:request", "leave:view-own", "leave:view-all", "leave:approve",
+    "self-service:view", "self-service:edit",
+    "analytics:view",
   ],
   PAYROLL_STAFF: [
     "dashboard:view",
@@ -86,10 +128,14 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "payroll:view", "payroll:create", "payroll:process",
     "cash-advances:view", "cash-advances:create",
     "reports:view",
+    "leave:request", "leave:view-own",
+    "self-service:view", "self-service:edit",
   ],
   INVENTORY_STAFF: [
     "dashboard:view",
     "inventory:view", "inventory:create", "inventory:edit", "inventory:adjust",
+    "leave:request", "leave:view-own",
+    "self-service:view", "self-service:edit",
   ],
   SALES_MANAGER: [
     "dashboard:view",
@@ -98,6 +144,11 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "inventory:view",
     "kpi:view", "kpi:create", "kpi:edit",
     "reports:view",
+    "messaging:view", "messaging:send",
+    "ai-assistant:view",
+    "leave:request", "leave:view-own", "leave:view-all", "leave:approve",
+    "self-service:view", "self-service:edit",
+    "analytics:view",
   ],
   TEAM_LEAD: [
     "dashboard:view",
@@ -106,12 +157,18 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "sales:view", "sales:create",
     "kpi:view",
     "reports:view",
+    "messaging:view", "messaging:send",
+    "ai-assistant:view",
+    "leave:request", "leave:view-own", "leave:view-all", "leave:approve",
+    "self-service:view", "self-service:edit",
   ],
   EMPLOYEE: [
     "dashboard:view",
     "attendance:view",
     "sales:view",
     "cash-advances:view",
+    "leave:request", "leave:view-own",
+    "self-service:view", "self-service:edit",
   ],
 }
 

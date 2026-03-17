@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { prisma } from "@/lib/db"
-import { requirePermission, jsonResponse, handleApiError, errorResponse } from "@/lib/api-utils"
+import { requirePermission, jsonResponse, handleApiError, errorResponse, getBranchFilter } from "@/lib/api-utils"
 import { z } from "zod"
 
 const createAttendanceSchema = z.object({
@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
     const employeeId = searchParams.get("employeeId")
     const status = searchParams.get("status")
 
-    const where: any = {}
+    const where: any = { ...getBranchFilter(session) }
 
     if (employeeId) {
       where.employeeId = employeeId
@@ -157,6 +157,7 @@ export async function POST(req: NextRequest) {
         undertimeMinutes,
         isManualEntry: validated.isManualEntry,
         reason: validated.reason || null,
+        branchId: session.user.activeBranchId || undefined,
       },
       include: {
         employee: {

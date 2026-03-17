@@ -6,6 +6,7 @@ import { signOut } from "next-auth/react"
 
 import { cn } from "@/lib/utils"
 import { useCurrentUser } from "@/hooks/use-current-user"
+import { usePermissions } from "@/hooks/use-permissions"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -17,6 +18,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { SidebarNav } from "@/components/layout/sidebar"
+import { BranchSwitcher } from "@/components/layout/branch-switcher"
 
 function formatRole(role: string): string {
   return role
@@ -35,6 +37,7 @@ interface TopbarProps {
 
 export function Topbar({ className }: TopbarProps) {
   const { user } = useCurrentUser()
+  const { can } = usePermissions()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   return (
@@ -74,6 +77,13 @@ export function Topbar({ className }: TopbarProps) {
       <div className="ml-2 hidden text-sm font-medium text-muted-foreground lg:block">
         Business Operations Platform
       </div>
+
+      {/* Branch switcher */}
+      {can("branches:switch") && (
+        <div className="ml-4 hidden sm:block">
+          <BranchSwitcher />
+        </div>
+      )}
 
       {/* Right side: user info + logout */}
       <div className="ml-auto flex items-center gap-3">

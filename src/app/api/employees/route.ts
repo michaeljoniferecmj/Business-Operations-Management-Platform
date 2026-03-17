@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { prisma } from "@/lib/db"
-import { requirePermission, jsonResponse, handleApiError, errorResponse } from "@/lib/api-utils"
+import { requirePermission, jsonResponse, handleApiError, errorResponse, getBranchFilter } from "@/lib/api-utils"
 import { z } from "zod"
 
 const createEmployeeSchema = z.object({
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     const department = searchParams.get("department") || ""
     const status = searchParams.get("status") || ""
 
-    const where: any = {}
+    const where: any = { ...getBranchFilter(session) }
 
     if (search) {
       where.OR = [
@@ -96,6 +96,7 @@ export async function POST(req: NextRequest) {
         address: validated.address || null,
         emergencyContact: validated.emergencyContact || null,
         notes: validated.notes || null,
+        branchId: session.user.activeBranchId || undefined,
       },
     })
 

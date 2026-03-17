@@ -42,6 +42,12 @@ export class AuthError extends Error {
   }
 }
 
+export function getBranchFilter(session: any): { branchId?: string } {
+  const activeBranchId = session?.user?.activeBranchId
+  if (!activeBranchId) return {}
+  return { branchId: activeBranchId }
+}
+
 export function handleApiError(error: unknown) {
   if (error instanceof AuthError) {
     return errorResponse(error.message, error.status)

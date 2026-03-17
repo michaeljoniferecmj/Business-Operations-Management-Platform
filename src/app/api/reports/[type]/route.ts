@@ -1,20 +1,20 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
-import { requirePermission, jsonResponse, handleApiError, errorResponse } from "@/lib/api-utils"
+import { requirePermission, jsonResponse, handleApiError, errorResponse, getBranchFilter } from "@/lib/api-utils"
 import { toCsv, CsvColumn } from "@/lib/csv-utils"
 import { Permission } from "@/lib/permissions"
 
 interface ReportConfig {
   permission: Permission
-  fetch: (params: URLSearchParams) => Promise<{ rows: Record<string, any>[]; columns: CsvColumn[] }>
+  fetch: (params: URLSearchParams, session: any) => Promise<{ rows: Record<string, any>[]; columns: CsvColumn[] }>
 }
 
 const reportConfigs: Record<string, ReportConfig> = {
   "employee-directory": {
     permission: "employees:view",
-    fetch: async () => {
+    fetch: async (_params, session) => {
       const employees = await prisma.employee.findMany({
-        where: { employmentStatus: "ACTIVE" },
+        where: { employmentStatus: "ACTIVE", ...getBranchFilter(session) },
         orderBy: { lastName: "asc" },
       })
       return {
@@ -44,10 +44,10 @@ const reportConfigs: Record<string, ReportConfig> = {
 
   attendance: {
     permission: "attendance:view",
-    fetch: async (params) => {
+    fetch: async (params, session) => {
       const dateFrom = params.get("dateFrom")
       const dateTo = params.get("dateTo")
-      const where: any = {}
+      const where: any = { ...getBranchFilter(session) }
       if (dateFrom) where.date = { ...where.date, gte: new Date(dateFrom) }
       if (dateTo) where.date = { ...where.date, lte: new Date(dateTo) }
 
@@ -85,9 +85,10 @@ const reportConfigs: Record<string, ReportConfig> = {
 
   payroll: {
     permission: "payroll:view",
-    fetch: async (params) => {
+    fetch: async (params, session) => {
       const periodId = params.get("periodId")
-      const where: any = {}
+      const branchFilter = getBranchFilter(session)
+      const where: any = branchFilter.branchId ? { employee: { branchId: branchFilter.branchId } } : {}
       if (periodId) where.periodId = periodId
 
       const records = await prisma.payrollRecord.findMany({
@@ -139,9 +140,9 @@ const reportConfigs: Record<string, ReportConfig> = {
 
   inventory: {
     permission: "inventory:view",
-    fetch: async () => {
+    fetch: async (_params, session) => {
       const items = await prisma.inventoryItem.findMany({
-        where: { isActive: true },
+        where: { isActive: true, ...getBranchFilter(session) },
         orderBy: { name: "asc" },
       })
 
@@ -172,9 +173,9 @@ const reportConfigs: Record<string, ReportConfig> = {
 
   "low-stock": {
     permission: "inventory:view",
-    fetch: async () => {
+    fetch: async (_params, session) => {
       const items = await prisma.inventoryItem.findMany({
-        where: { isActive: true },
+        where: { isActive: true, ...getBranchFilter(session) },
         orderBy: { name: "asc" },
       })
 
@@ -203,10 +204,10 @@ const reportConfigs: Record<string, ReportConfig> = {
 
   sales: {
     permission: "sales:view",
-    fetch: async (params) => {
+    fetch: async (params, session) => {
       const dateFrom = params.get("dateFrom")
       const dateTo = params.get("dateTo")
-      const where: any = {}
+      const where: any = { ...getBranchFilter(session) }
       if (dateFrom) where.date = { ...where.date, gte: new Date(dateFrom) }
       if (dateTo) where.date = { ...where.date, lte: new Date(dateTo) }
 
@@ -242,9 +243,10 @@ const reportConfigs: Record<string, ReportConfig> = {
 
   kpi: {
     permission: "kpi:view",
-    fetch: async (params) => {
+    fetch: async (params, session) => {
       const definitionId = params.get("definitionId")
-      const where: any = {}
+      const branchFilter = getBranchFilter(session)
+      const where: any = branchFilter.branchId ? { employee: { branchId: branchFilter.branchId } } : {}
       if (definitionId) where.definitionId = definitionId
 
       const records = await prisma.kpiRecord.findMany({
@@ -295,8 +297,11 @@ const reportConfigs: Record<string, ReportConfig> = {
 
   "cash-advances": {
     permission: "cash-advances:view",
-    fetch: async () => {
+    fetch: async (_params, session) => {
+      const branchFilter = getBranchFilter(session)
+      const where: any = branchFilter.branchId ? { employee: { branchId: branchFilter.branchId } } : {}
       const advances = await prisma.cashAdvance.findMany({
+        where,
         include: {
           employee: { select: { firstName: true, lastName: true, employeeCode: true, department: true } },
           approvedBy: { select: { name: true } },
@@ -336,13 +341,16 @@ const reportConfigs: Record<string, ReportConfig> = {
 
   "expiring-documents": {
     permission: "documents:view",
-    fetch: async () => {
+    fetch: async (_params, session) => {
       const thirtyDays = new Date()
       thirtyDays.setDate(thirtyDays.getDate() + 30)
+      const branchFilter = getBranchFilter(session)
+      const employeeBranchFilter = branchFilter.branchId ? { employee: { branchId: branchFilter.branchId } } : {}
 
       const docs = await prisma.document.findMany({
         where: {
           expiryDate: { gte: new Date(), lte: thirtyDays },
+          ...employeeBranchFilter,
         },
         include: {
           employee: { select: { firstName: true, lastName: true, employeeCode: true } },
@@ -386,7 +394,7 @@ export async function GET(
     const { searchParams } = new URL(req.url)
     const format = searchParams.get("format")
 
-    const { rows, columns } = await config.fetch(searchParams)
+    const { rows, columns } = await config.fetch(searchParams, session)
 
     if (format === "csv") {
       const csv = toCsv(rows, columns)

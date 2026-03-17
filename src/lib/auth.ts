@@ -37,16 +37,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           name: user.name,
           role: user.role,
           employeeId: user.employeeId,
+          branchId: user.branchId,
         }
       },
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session: updateSession }) {
       if (user) {
         token.id = user.id
         token.role = (user as any).role
         token.employeeId = (user as any).employeeId
+        token.activeBranchId = (user as any).branchId || null
+      }
+      // Allow branch switching via session update
+      if (trigger === "update" && updateSession?.activeBranchId !== undefined) {
+        token.activeBranchId = updateSession.activeBranchId
       }
       return token
     },
@@ -55,6 +61,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         session.user.id = token.id as string
         session.user.role = token.role as string
         session.user.employeeId = token.employeeId as string | null
+        session.user.activeBranchId = token.activeBranchId as string | null
       }
       return session
     },

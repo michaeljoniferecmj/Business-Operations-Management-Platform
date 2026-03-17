@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { prisma } from "@/lib/db"
-import { requirePermission, jsonResponse, handleApiError, errorResponse } from "@/lib/api-utils"
+import { requirePermission, jsonResponse, handleApiError, errorResponse, getBranchFilter } from "@/lib/api-utils"
 import { createAuditLog, AuditAction, AuditModule } from "@/lib/audit"
 import { z } from "zod"
 
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
     const pageSize = parseInt(searchParams.get("pageSize") || "10")
     const status = searchParams.get("status") || ""
 
-    const where: any = {}
+    const where: any = { ...getBranchFilter(session) }
     if (status) {
       where.status = status
     }
@@ -75,6 +75,7 @@ export async function POST(req: NextRequest) {
         endDate: validated.endDate,
         notes: validated.notes || null,
         createdById: session.user.id,
+        branchId: session.user.activeBranchId || undefined,
       },
     })
 

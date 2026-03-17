@@ -88,6 +88,51 @@ enum KpiPeriodType {
   ANNUAL
 }
 
+enum MessageChannel {
+  EMAIL
+  SMS
+}
+
+enum MessageStatus {
+  DRAFT
+  QUEUED
+  SENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum ConversationRole {
+  USER
+  ASSISTANT
+}
+
+enum WorkflowTrigger {
+  DAILY_SCHEDULE
+  LOW_STOCK
+  ATTENDANCE_MISSING
+  PAYROLL_DUE
+  DOCUMENT_EXPIRING
+  LEAVE_REQUESTED
+}
+
+enum LeaveType {
+  VACATION
+  SICK
+  PERSONAL
+  MATERNITY
+  PATERNITY
+  UNPAID
+  OTHER
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
 // ─── Models ─────────────────────────────────────────────
 
 model User {
@@ -99,10 +144,16 @@ model User {
   isActive       Boolean  @default(true)
   employeeId     String?  @unique
   employee       Employee? @relation(fields: [employeeId], references: [id])
+  branchId       String?
+  branch         Branch?  @relation(fields: [branchId], references: [id])
   auditLogs              AuditLog[]
   createdPayrollPeriods  PayrollPeriod[]  @relation("PayrollCreator")
   approvedPayrollPeriods PayrollPeriod[]  @relation("PayrollApprover")
   approvedCashAdvances   CashAdvance[]    @relation("CashAdvanceApprover")
+  sentMessages           Message[]        @relation("MessageSender")
+  createdBatches         MessageBatch[]   @relation("BatchCreator")
+  aiConversations        AiConversation[]
+  reviewedLeaveRequests  LeaveRequest[]   @relation("LeaveReviewer")
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 }
@@ -125,6 +176,8 @@ model Employee {
   address          String?
   emergencyContact String?
   notes            String?
+  branchId         String?
+  branch           Branch?          @relation(fields: [branchId], references: [id])
   user             User?
   documents        Document[]
   attendance       AttendanceRecord[]
@@ -133,6 +186,8 @@ model Employee {
   payrollRecords   PayrollRecord[]
   cashAdvances     CashAdvance[]
   kpiRecords       KpiRecord[]
+  messages         Message[]
+  leaveRequests    LeaveRequest[]
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 }
@@ -165,6 +220,8 @@ model AttendanceRecord {
   undertimeMinutes Int              @default(0)
   isManualEntry    Boolean          @default(false)
   reason           String?
+  branchId         String?
+  branch           Branch?          @relation(fields: [branchId], references: [id])
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
@@ -183,6 +240,8 @@ model InventoryItem {
   costPrice        Decimal         @db.Decimal(12, 2)
   sellingPrice     Decimal         @db.Decimal(12, 2)
   isActive         Boolean         @default(true)
+  branchId         String?
+  branch           Branch?         @relation(fields: [branchId], references: [id])
   movements        StockMovement[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
@@ -211,6 +270,8 @@ model SaleRecord {
   unitPrice   Decimal  @db.Decimal(12, 2)
   totalAmount Decimal  @db.Decimal(12, 2)
   notes       String?
+  branchId    String?
+  branch      Branch?  @relation(fields: [branchId], references: [id])
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -246,6 +307,8 @@ model PayrollPeriod {
   approvedById String?
   approvedBy   User?               @relation("PayrollApprover", fields: [approvedById], references: [id])
   approvedAt   DateTime?
+  branchId     String?
+  branch       Branch?             @relation(fields: [branchId], references: [id])
   records      PayrollRecord[]
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
@@ -338,4 +401,165 @@ model KpiRecord {
   updatedAt    DateTime      @updatedAt
 
   @@unique([definitionId, employeeId, periodStart, periodEnd])
+}
+
+// ─── Phase 3 Models ─────────────────────────────────────
+
+model MessageTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  channel     MessageChannel
+  subject     String?
+  body        String
+  variables   String[] @default([])
+  isActive    Boolean  @default(true)
+  messages    Message[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Message {
+  id            String         @id @default(cuid())
+  channel       MessageChannel
+  status        MessageStatus  @default(DRAFT)
+  subject       String?
+  body          String
+  recipientId   String
+  recipient     Employee       @relation(fields: [recipientId], references: [id])
+  recipientAddr String
+  templateId    String?
+  template      MessageTemplate? @relation(fields: [templateId], references: [id])
+  sentById      String
+  sentBy        User           @relation("MessageSender", fields: [sentById], references: [id])
+  batchId       String?
+  batch         MessageBatch?  @relation(fields: [batchId], references: [id])
+  errorMessage  String?
+  sentAt        DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model MessageBatch {
+  id           String         @id @default(cuid())
+  channel      MessageChannel
+  subject      String?
+  totalCount   Int            @default(0)
+  sentCount    Int            @default(0)
+  failedCount  Int            @default(0)
+  status       MessageStatus  @default(QUEUED)
+  messages     Message[]
+  createdById  String
+  createdBy    User           @relation("BatchCreator", fields: [createdById], references: [id])
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model AiConversation {
+  id        String      @id @default(cuid())
+  title     String?
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  messages  AiMessage[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model AiMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   AiConversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           ConversationRole
+  content        String
+  createdAt      DateTime         @default(now())
+}
+
+// ─── Phase 4 Models ─────────────────────────────────────
+
+model Branch {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  address     String?
+  phone       String?
+  email       String?
+  isActive    Boolean  @default(true)
+  isMain      Boolean  @default(false)
+
+  users             User[]
+  employees         Employee[]
+  inventoryItems    InventoryItem[]
+  saleRecords       SaleRecord[]
+  attendanceRecords AttendanceRecord[]
+  payrollPeriods    PayrollPeriod[]
+  settings          BranchSetting[]
+  workflowRules     WorkflowRule[]
+  analyticsSnapshots AnalyticsSnapshot[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model BranchSetting {
+  id        String @id @default(cuid())
+  branchId  String
+  branch    Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  key       String
+  value     String
+
+  @@unique([branchId, key])
+}
+
+model LeaveRequest {
+  id           String             @id @default(cuid())
+  employeeId   String
+  employee     Employee           @relation(fields: [employeeId], references: [id])
+  leaveType    LeaveType
+  startDate    DateTime           @db.Date
+  endDate      DateTime           @db.Date
+  reason       String?
+  status       LeaveRequestStatus @default(PENDING)
+  reviewedById String?
+  reviewedBy   User?              @relation("LeaveReviewer", fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?
+  reviewNote   String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model WorkflowRule {
+  id              String          @id @default(cuid())
+  name            String
+  description     String?
+  triggerType     WorkflowTrigger
+  conditions      Json
+  actions         Json
+  isActive        Boolean         @default(true)
+  branchId        String?
+  branch          Branch?         @relation(fields: [branchId], references: [id])
+  lastTriggeredAt DateTime?
+  logs            WorkflowLog[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model WorkflowLog {
+  id          String       @id @default(cuid())
+  ruleId      String
+  rule        WorkflowRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  triggeredAt DateTime     @default(now())
+  result      String
+  details     Json?
+}
+
+model AnalyticsSnapshot {
+  id         String   @id @default(cuid())
+  branchId   String?
+  branch     Branch?  @relation(fields: [branchId], references: [id])
+  periodType String
+  periodDate DateTime @db.Date
+  module     String
+  metrics    Json
+  createdAt  DateTime @default(now())
+
+  @@unique([branchId, periodType, periodDate, module])
 }

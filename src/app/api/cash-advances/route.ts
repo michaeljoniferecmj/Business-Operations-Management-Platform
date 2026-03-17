@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { prisma } from "@/lib/db"
-import { requirePermission, jsonResponse, handleApiError, errorResponse } from "@/lib/api-utils"
+import { requirePermission, jsonResponse, handleApiError, errorResponse, getBranchFilter } from "@/lib/api-utils"
 import { createAuditLog, AuditAction, AuditModule } from "@/lib/audit"
 import { Role } from "@prisma/client"
 import { z } from "zod"
@@ -23,10 +23,16 @@ export async function GET(req: NextRequest) {
 
     const where: any = {}
 
+    // Branch filter via employee relation
+    const branchFilter = getBranchFilter(session)
+    if (branchFilter.branchId) {
+      where.employee = { ...where.employee, branchId: branchFilter.branchId }
+    }
+
     // EMPLOYEE role sees own only
     const role = session.user.role as Role
     if (role === "EMPLOYEE") {
-      where.employee = { user: { id: session.user.id } }
+      where.employee = { ...where.employee, user: { id: session.user.id } }
     }
 
     if (status) where.status = status

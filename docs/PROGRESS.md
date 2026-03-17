@@ -203,13 +203,168 @@ Last Updated: 2026-03-16
 - [x] 3 cash advances: 1 PENDING, 1 PARTIALLY_PAID (with payment record), 1 FULLY_PAID (with payment record)
 - [x] 1 payroll period (PAID, last month 1st half) with 5 finalized payroll records
 
+## Phase 3 Implementation Checklist
+
+Last Updated: 2026-03-17
+
+### Step 1: Prisma Schema — New Models & Enums
+- [x] 3 new enums: MessageChannel, MessageStatus, ConversationRole
+- [x] 5 new models: MessageTemplate, Message, MessageBatch, AiConversation, AiMessage
+- [x] New relations on User (sentMessages, createdBatches, aiConversations)
+- [x] New relations on Employee (messages)
+- [x] MessageBatch → Message one-to-many for bulk send tracking
+
+### Step 2: Permissions & Audit Constants
+- [x] 5 new permissions: messaging (4: view, send, bulk-send, templates), ai-assistant (1: view)
+- [x] Role updates: OWNER/ADMIN (all 5), HR (messaging view/send/bulk-send + ai), SALES_MANAGER/TEAM_LEAD (messaging view/send + ai)
+- [x] 3 new AuditAction constants: SEND, BULK_SEND, CANCEL
+- [x] 4 new AuditModule constants: MESSAGE, MESSAGE_TEMPLATE, MESSAGE_BATCH, AI_ASSISTANT
+
+### Step 3: Sidebar Navigation
+- [x] New "Communication" nav group between Operations and System
+- [x] Messaging (MessageSquare icon) — permission: messaging:view
+- [x] AI Assistant (Bot icon) — permission: ai-assistant:view
+
+### Step 4: Zod Validators
+- [x] `validators/messaging.ts` — createMessage, createBulkMessage, createTemplate, updateTemplate (with email subject refine)
+- [x] `validators/ai-assistant.ts` — sendMessage (1-2000 chars, optional conversationId)
+- [x] Barrel exports updated in `validators/index.ts`
+
+### Step 5: Messaging API Routes
+- [x] `api/messaging/route.ts` — GET list (paginated, channel/status filters, includes recipient + sentBy), POST send single message (employee contact lookup, SENT for demo)
+- [x] `api/messaging/[id]/route.ts` — GET message detail with full includes
+- [x] `api/messaging/bulk/route.ts` — POST bulk send (creates MessageBatch + individual Messages in transaction, skips employees missing contact)
+- [x] `api/messaging/templates/route.ts` — GET list (filterable by channel), POST create template
+- [x] `api/messaging/templates/[id]/route.ts` — GET, PUT, DELETE (soft-delete if template used by messages)
+- [x] Audit logging on all write operations
+
+### Step 6: Messaging Page
+- [x] `messaging/page.tsx` — tabbed UI with 4 sections:
+  - Send Message: channel select, employee select with contact validation, template select (auto-fills body/subject), subject (email only), body textarea, confirmation dialog
+  - History: paginated table with channel/status filters, view detail dialog
+  - Templates: CRUD table with create/edit dialog, delete confirmation
+  - Bulk Send: channel select, employee multi-select with checkboxes (search, select/deselect all), missing-contact warnings, template support, confirmation dialog
+- [x] StatusBadge updated with QUEUED and SENDING status entries
+
+### Step 7: AI Context Builder
+- [x] `lib/ai-context.ts` — server-side rule-based assistant querying real Prisma data
+- [x] 8 intent categories: employee summary, attendance overview, payroll status, inventory alerts, sales summary, cash advance status, KPI overview, general help
+- [x] Permission-aware: checks user role before querying data types
+- [x] Employee-scoped: EMPLOYEE role users see only their own data
+- [x] Practical business language with actionable next steps
+
+### Step 8: AI Assistant API Routes
+- [x] `api/ai-assistant/route.ts` — GET list user's conversations (with message count + last preview), POST send message (create/get conversation, save user + assistant messages, auto-title)
+- [x] `api/ai-assistant/[id]/route.ts` — GET conversation with all messages, DELETE with ownership check + audit log
+
+### Step 9: AI Assistant Page
+- [x] `ai-assistant/page.tsx` — full chat interface:
+  - Two-panel layout: collapsible conversation sidebar + main chat area
+  - Conversation list with new chat button, delete via kebab menu
+  - Chat messages with user/assistant avatars, timestamps, auto-scroll
+  - Input: auto-expanding textarea, Enter to send / Shift+Enter newline, loading state
+  - Welcome screen with suggestion chips (Employee overview, Attendance today, Low stock items, etc.)
+  - Optimistic updates + typing indicator
+  - Structured message renderer (titles, headers, lists)
+
+---
+
+## Phase 4 Implementation Checklist
+
+Last Updated: 2026-03-17
+
+### Step 1: Prisma Schema — New Models, Enums & Field Additions
+- [x] 3 new enums: WorkflowTrigger, LeaveType, LeaveRequestStatus
+- [x] 7 new models: Branch, BranchSetting, LeaveRequest, WorkflowRule, WorkflowLog, AnalyticsSnapshot
+- [x] `branchId` (nullable) added to: User, Employee, AttendanceRecord, InventoryItem, SaleRecord, PayrollPeriod
+- [x] New relations on User (branch, reviewedLeaveRequests)
+- [x] New relations on Employee (branch, leaveRequests)
+
+### Step 2: Auth/JWT — Branch Context
+- [x] `activeBranchId` added to JWT token and session
+- [x] JWT callback handles `trigger === "update"` for branch switching
+- [x] NextAuth type declarations updated
+- [x] `useCurrentUser` hook exposes `activeBranchId` and `updateSession`
+
+### Step 3: Permissions & Audit Constants
+- [x] 18 new permissions: branches (5), workflows (4), leave (4), self-service (2), analytics (2), leave:request
+- [x] Role updates across all 8 roles with appropriate access levels
+- [x] 3 new AuditAction constants: REQUEST, SWITCH_BRANCH, TRIGGER
+- [x] 5 new AuditModule constants: BRANCH, LEAVE_REQUEST, SELF_SERVICE, WORKFLOW, ANALYTICS
+
+### Step 4: Sidebar Navigation
+- [x] Leave Requests under HR group
+- [x] Self-Service nav group (My Profile)
+- [x] Analytics, Automations, Branches under System group
+
+### Step 5: Branch Management
+- [x] `validators/branch.ts` — create/update branch schemas
+- [x] `api/branches/route.ts` — GET list, POST create (auto-generate code)
+- [x] `api/branches/[id]/route.ts` — GET, PUT, DELETE
+- [x] `api/auth/switch-branch/route.ts` — POST switch active branch
+- [x] `components/layout/branch-switcher.tsx` — topbar dropdown
+- [x] Topbar updated with BranchSwitcher
+- [x] `branches/page.tsx`, `branches/new/page.tsx`, `branches/[id]/page.tsx`
+
+### Step 6: Branch Filter Retrofit
+- [x] `getBranchFilter()` helper in api-utils.ts
+- [x] Branch filtering added to: employees, attendance, inventory, sales, payroll, cash-advances, dashboard, reports API routes
+- [x] POST routes set `branchId` on created records
+
+### Step 7: Employee Self-Service
+- [x] `api/self-service/profile/route.ts` — GET/PUT own profile
+- [x] `api/self-service/attendance/route.ts` — GET own attendance
+- [x] `api/self-service/payslips/route.ts` — GET own payroll records
+- [x] `api/self-service/documents/route.ts` — GET own documents
+- [x] `self-service/page.tsx` — dashboard with cards and quick links
+- [x] `self-service/profile/page.tsx` — edit phone/address/emergency contact
+- [x] `self-service/attendance/page.tsx` — month/year selector, summary cards, table
+- [x] `self-service/payslips/page.tsx` — payslip list with breakdown dialog
+- [x] `self-service/documents/page.tsx` — document list with expiry highlighting
+- [x] `self-service/cash-advances/page.tsx` — own cash advances with summary
+
+### Step 8: Leave Management
+- [x] `validators/leave.ts` — create/review leave request schemas
+- [x] `api/leave-requests/route.ts` — GET list (own/all based on permission), POST create
+- [x] `api/leave-requests/[id]/route.ts` — GET, PUT approve/reject, DELETE cancel
+- [x] `leave/page.tsx` — permission-aware list with approve/reject/cancel actions
+- [x] `leave/new/page.tsx` — submit form with type, dates, reason, day count
+
+### Step 9: Workflow Automation
+- [x] `validators/workflow.ts` — create/update workflow rule schemas
+- [x] `lib/workflow-engine.ts` — trigger handlers (LOW_STOCK, ATTENDANCE_MISSING, PAYROLL_DUE, DOCUMENT_EXPIRING, LEAVE_REQUESTED, DAILY_SCHEDULE), action executor
+- [x] `api/workflows/route.ts` — GET list, POST create
+- [x] `api/workflows/[id]/route.ts` — GET, PUT, DELETE
+- [x] `api/workflows/[id]/test/route.ts` — POST dry-run
+- [x] `api/workflows/logs/route.ts` — GET execution history
+- [x] `api/cron/workflows/route.ts` — POST cron endpoint (CRON_SECRET auth)
+- [x] `workflows/page.tsx` — rules list with trigger type filter
+- [x] `workflows/new/page.tsx` — create form with conditions/actions builders
+- [x] `workflows/[id]/page.tsx` — detail/edit, test run, execution logs
+
+### Step 10: Advanced Analytics
+- [x] `lib/analytics-compute.ts` — computeSalesTrend, computeAttendanceTrend, computePayrollSummary, computeInventoryHealth, computeOverviewMetrics, computePeriodComparison
+- [x] `components/charts/trend-chart.tsx` — reusable area/line/bar chart
+- [x] `components/charts/comparison-chart.tsx` — overlay two periods
+- [x] `components/charts/metric-sparkline.tsx` — mini inline chart
+- [x] `api/analytics/overview/route.ts` — GET cross-module overview
+- [x] `api/analytics/trends/route.ts` — GET time-series data by module
+- [x] `api/analytics/comparisons/route.ts` — GET period comparisons
+- [x] `api/analytics/snapshots/route.ts` — GET/POST analytics snapshots
+- [x] `analytics/page.tsx` — dashboard with metric cards + sparklines
+- [x] `analytics/trends/page.tsx` — trend explorer with module tabs + period presets
+- [x] `analytics/comparisons/page.tsx` — period comparison with overlay charts
+
+### Step 11: PWA Support
+- [x] `app/manifest.ts` — PWA manifest (standalone, BizOps, theme color)
+
 ---
 
 ## Build Status
 
 - **TypeScript**: Zero errors (`npx tsc --noEmit` passes)
-- **Next.js Build**: Passes (`npm run build` — compiled successfully, 40/40 static pages)
-- **Database Migration**: Not yet run (requires PostgreSQL — run `npx prisma migrate dev --name phase2`)
+- **Next.js Build**: Passes (`npm run build` — compiled successfully, all pages)
+- **Database Migration**: Not yet run (requires PostgreSQL — run `npx prisma migrate dev --name phase4`)
 - **Seed**: Not yet run (requires database)
 - **Manual Testing**: Not yet started (requires database + dev server)
 
@@ -219,17 +374,18 @@ Last Updated: 2026-03-16
 
 | Category | Count | Key Files |
 |----------|-------|-----------|
-| Pages | 25 | Phase 1: 15 + Phase 2: Payroll (3), Cash Advances (3), KPI (2), Reports (2) |
-| API Routes | 32 | Phase 1: 19 + Phase 2: Payroll (5), Cash Advances (3), KPI (4), Reports (1) |
+| Pages | 43 | Phase 1: 15, Phase 2: 10, Phase 3: 2, Phase 4: 16 (branches 3, self-service 6, leave 2, workflows 3, analytics 3) |
+| API Routes | 57 | Phase 1: 19, Phase 2: 13, Phase 3: 7, Phase 4: 18 (branches 3, self-service 4, leave 2, workflows 5, analytics 4, cron 1) |
 | UI Components | 23 | shadcn/ui primitives (base-ui/react) |
-| Layout | 3 | Sidebar, Topbar, PageHeader |
+| Layout | 4 | Sidebar, Topbar, PageHeader, BranchSwitcher |
 | Data Table | 3 | DataTable, ColumnHeader, Pagination |
 | Shared | 4 | StatusBadge, ConfirmDialog, EmptyState, LoadingSkeleton |
 | Cards | 1 | MetricCard |
-| Lib/Utils | 9 | db, auth, permissions, audit, upload, api-utils, utils, payroll-compute, csv-utils |
-| Validators | 11 | Phase 1: 8 + Phase 2: payroll, cash-advance, kpi |
+| Charts | 3 | TrendChart, ComparisonChart, MetricSparkline |
+| Lib/Utils | 12 | db, auth, permissions, audit, upload, api-utils, utils, payroll-compute, csv-utils, ai-context, workflow-engine, analytics-compute |
+| Validators | 16 | Phase 1: 8, Phase 2: 3, Phase 3: 2, Phase 4: 3 (branch, leave, workflow) |
 | Hooks | 3 | useCurrentUser, usePermissions, useDebounce |
-| Prisma | 2 | schema.prisma (14 models, 10 enums), seed.ts (Phase 1 + Phase 2 data) |
+| Prisma | 2 | schema.prisma (26 models, 16 enums), seed.ts |
 
 ---
 
@@ -262,23 +418,27 @@ Last Updated: 2026-03-16
 
 ### Immediate (before testing)
 1. Set up PostgreSQL database
-2. Run `npx prisma migrate dev --name phase2` (creates all Phase 1 + Phase 2 tables)
-3. Run `npx prisma db seed`
+2. Run `npx prisma migrate dev --name full-platform` (creates all Phase 1-4 tables)
+3. Run `npx prisma db seed` (update seed with branch + workflow data)
 4. Start dev server and verify all modules
-5. Test payroll compute flow: create period → compute → adjust → approve → mark paid
-6. Test cash advance lifecycle: create → approve → disburse → record payments
-7. Test KPI definitions + records + achievement display
-8. Test all 9 report types with CSV export
+5. Test multi-branch: create branches, switch branches, verify data filtering
+6. Test self-service portal: profile view/edit, attendance, payslips, documents
+7. Test leave management: request, approve, reject, cancel
+8. Test workflow automation: create rules, test run, cron endpoint
+9. Test analytics: overview, trends, comparisons
+10. Test payroll compute flow end-to-end
+11. Test messaging center (individual + bulk send)
+12. Test AI assistant chat with real data
 
-### Phase 3 (planned)
-- Messaging center (email + SMS)
-- AI assistant
-
-### Phase 4 (planned)
-- Multi-branch support
-- Advanced analytics
-- Workflow automation
-- Mobile support
+### Future Enhancements
+- Real email/SMS integration (currently demo/simulated)
+- Real AI integration (currently rule-based)
+- Service worker for offline PWA support
+- Advanced workflow conditions (complex expressions, approval chains)
+- Multi-step workflow automation
+- Employee self-service photo upload
+- Mobile-optimized table card layouts
+- Notification center (in-app notifications)
 
 ---
 
@@ -323,3 +483,37 @@ Last Updated: 2026-03-16
 - Updated audit log filters with new modules and actions
 - Extended seed data: 3 KPI definitions, KPI records, 3 cash advances in various states with payments, 1 paid payroll period with 5 employee records
 - Final build: zero TypeScript errors, successful Next.js production build (40/40 static pages)
+
+### Session 3 — 2026-03-17
+**Focus:** Complete Phase 3 implementation (all 9 steps)
+**Status:** COMPLETE
+**Duration:** Single session
+**Notes:**
+- Extended Prisma schema: 5 new models (MessageTemplate, Message, MessageBatch, AiConversation, AiMessage) + 3 new enums (MessageChannel, MessageStatus, ConversationRole)
+- Added 5 new permissions across roles with appropriate access levels
+- Added 3 new audit actions (SEND, BULK_SEND, CANCEL) + 4 new modules (MESSAGE, MESSAGE_TEMPLATE, MESSAGE_BATCH, AI_ASSISTANT)
+- Added "Communication" nav group to sidebar with Messaging and AI Assistant links
+- Built Messaging Center: tabbed UI (Send Message, History, Templates, Bulk Send), 5 API routes, template CRUD with soft-delete, bulk send with batch tracking, employee contact validation
+- Built AI Assistant: rule-based context builder querying real Prisma data across 8 intent categories, full chat interface with two-panel layout, conversation management, suggestion chips, optimistic updates
+- Used parallel agent deployment for Messaging Center and AI Assistant to speed up development
+- Fixed base-ui Select onValueChange null-check issues in messaging page
+- Regenerated Prisma client for new models
+- Final build: zero TypeScript errors, successful Next.js production build
+
+### Session 4 — 2026-03-17
+**Focus:** Complete Phase 4 implementation (all 11 steps)
+**Status:** COMPLETE
+**Duration:** Single session
+**Notes:**
+- Extended Prisma schema: 7 new models (Branch, BranchSetting, LeaveRequest, WorkflowRule, WorkflowLog, AnalyticsSnapshot) + 3 new enums + branchId added to 6 existing models
+- Added 18 new permissions across all 8 roles
+- Updated auth/JWT with activeBranchId for branch context switching
+- Built multi-branch support: Branch CRUD, branch switcher in topbar, getBranchFilter helper retrofitted into 8 existing API routes
+- Built employee self-service portal: 6 pages (dashboard, profile, attendance, payslips, documents, cash advances) + 4 API routes
+- Built leave management: leave request CRUD with approve/reject flow, 2 pages + 2 API routes
+- Built workflow automation engine: 6 trigger types, action executor, cron endpoint, CRUD pages with condition/action builders
+- Built advanced analytics: compute engine for 4 modules, 3 chart components, 4 API routes, 3 pages (dashboard, trend explorer, period comparison)
+- Added PWA manifest for "Add to Home Screen" support
+- Used parallel agent deployment (8 agents total across 2 rounds) to speed up development
+- Fixed TypeScript issues: Recharts formatter types, Zod v4 record syntax, Prisma JSON field types
+- Final build: zero TypeScript errors, successful Next.js production build (43 pages, 57 API routes)
